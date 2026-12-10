@@ -15,17 +15,32 @@ _YF_INTERVAL = {"1w": "1wk", "1M": "1mo"}  # weekly and monthly candles come str
 _OFFSET = {"4h": "1h", "1d": "17h"}
 
 
+
 def yf_symbol(s: str) -> str:
     s = s.upper().replace("/", "")
+
+    mapping = {
+        "XAUUSD": "GC=F",
+        "GER40": "^GDAXI",
+        "EURUSD": "EURUSD=X",
+        "NASDAQ": "^NDX"
+    }
+
+    if s in mapping:
+        return mapping[s]
+
     if s.endswith(("=X", "=F")):
         return s
+
     from .symbols import is_oil
+
     if is_oil(s):
         return "CL=F"
     if s.startswith("XAU"):
         return "GC=F"
     if s.startswith("XAG"):
         return "SI=F"
+
     return s + "=X"
 
 
