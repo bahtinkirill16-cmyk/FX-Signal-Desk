@@ -9,6 +9,7 @@ on:
         options:
           - openai
           - openrouter
+          - nous-portal
         required: true
       model:
         description: Exact model ID available to the selected provider
@@ -54,6 +55,11 @@ jobs:
           cat > "$RUNNER_TEMP/hermes-profile/config.yaml" <<'YAML'
           platform_toolsets:
             cli: []
+          providers:
+            nous-portal:
+              base_url: https://inference-api.nousresearch.com/v1
+              api_mode: chat_completions
+              key_env: NOUS_PORTAL_API_KEY
           YAML
           echo 'has_diff=true' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
@@ -72,10 +78,12 @@ jobs:
           REVIEW_MODEL: ${{ inputs.model }}
           OPENAI_API_KEY: ${{ inputs.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
           OPENROUTER_API_KEY: ${{ inputs.provider == 'openrouter' && secrets.OPENROUTER_API_KEY || '' }}
+          NOUS_PORTAL_API_KEY: ${{ inputs.provider == 'nous-portal' && secrets.NOUS_PORTAL_API_KEY || '' }}
         run: |
           case "$REVIEW_PROVIDER" in
             openai) test -n "$OPENAI_API_KEY" || { echo 'Missing OPENAI_API_KEY secret' >&2; exit 1; } ;;
             openrouter) test -n "$OPENROUTER_API_KEY" || { echo 'Missing OPENROUTER_API_KEY secret' >&2; exit 1; } ;;
+            nous-portal) test -n "$NOUS_PORTAL_API_KEY" || { echo 'Missing NOUS_PORTAL_API_KEY secret' >&2; exit 1; } ;;
             *) exit 1 ;;
           esac
           cd "$RUNNER_TEMP/hermes-review"
