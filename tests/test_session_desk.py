@@ -110,3 +110,34 @@ def test_demo_no_network(monkeypatch,tmp_path):
     assert all(r["source"].startswith("SYNTHETIC") for r in results)
     assert json.loads((tmp_path/"session_report.json").read_text())["demo"]
     assert "SYNTHETIC DEMO" in (tmp_path/"session_report.html").read_text()
+
+@pytest.mark.parametrize("side,entry,stop,tp", [
+    ("LONG",100,96,[104,106,108,112]),
+    ("SHORT",100,104,[96,94,92,88]),
+])
+def test_scenario_matrix_long_short(side,entry,stop,tp):
+    p=d.outcome_matrix(dict(side=side,entry=entry,sl=stop,**{f"tp{i+1}":x for i,x in enumerate(tp)}))
+    paths={(r["targets_filled"],r["policy"]):r for r in p["paths"]}
+    assert paths[0,"no_fill"]["gross_R"]==0
+    assert paths[0,"initial_stop"]["gross_R"]==-1
+    assert paths[1,"initial_stop"]["gross_R"]==-.5
+    assert paths[2,"initial_stop"]["gross_R"]==.125
+    assert paths[3,"initial_stop"]["gross_R"]==.875
+    assert paths[1,"breakeven"]["gross_R"]==.25
+    assert paths[2,"breakeven"]["gross_R"]==.625
+    assert paths[3,"breakeven"]["gross_R"]==1.125
+    assert paths[4,"all_targets"]["gross_R"]==1.875
+    assert paths[0,"initial_stop"]["stress_R_cost_0_10_gap_0_25"]==-1.35
+    assert "not estimated" in p["probabilities"]
+
+
+def test_scenario_parameters_and_attachment(monkeypatch):
+    df,h,s,now=fixture()
+    monkeypatch.setattr(d,"structure",lambda _: "BULLISH")
+    p=d.candidate(df,h,now,"BTCUSDT",False,None)
+    assert "outcome_matrix" in p["short_term"] and "outcome_matrix" in p["medium_term"]
+    bad=dict(side="LONG",entry=100,sl=96,tp1=104,tp2=103,tp3=108,tp4=112)
+    with pytest.raises(ValueError):
+        d.outcome_matrix(bad)
+    with pytest.raises(ValueError):
+        d.outcome_matrix(dict(bad,tp2=106),fractions=(.25,.25,.25,.5))
