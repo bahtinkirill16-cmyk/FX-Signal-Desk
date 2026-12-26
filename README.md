@@ -336,3 +336,33 @@ Free data can be delayed or wrong. Never share your Telegram token.
 ## License
 
 [MIT](LICENSE)
+
+### Optional Groq shadow review (experimental, no order execution)
+
+An independent, read-only opinion on a **new, unexpired** FX Signal Desk candidate.
+It uses only a bounded set of closed H4/H1/M15/M5 Yahoo Finance candles for
+XAUUSD, EURUSD, GER40 and NASDAQ during 08:00–16:00 Europe/London weekdays.
+GC=F is gold futures; ^GDAXI and ^NDX are cash indices, not broker CFD prices.
+No account balances, private journal, Telegram credentials, lots or order data
+are sent. The model cannot change entries, stops, targets or generate new orders.
+Storyline/AMD classifications are hypotheses, not a proven trading strategy.
+
+1. Choose the **Free** plan in [GroqCloud](https://console.groq.com/keys).
+   Create an API key and store it as repository Actions secret
+   `GROQ_API_KEY`; never commit it or paste it into messages.
+2. In Actions → scan → Run workflow, choose **groq_smoke** for a single
+   synthetic/no-data test. It does not scan markets or notify Telegram.
+3. After the smoke test, set repository Actions variable
+   `GROQ_REVIEW_ENABLED` to `1` to enable shadow review in the normal
+   scanner. Remove the variable to disable. The review only logs enum results
+   (no Telegram messages added); regular scanner alerts are unchanged.
+   Query limits are one attempt per scanner invocation and a best-effort local
+   cap of 18 attempts per UTC day. GitHub cache is not guaranteed;
+   the Groq Free account limits remain the final cap. No retries.
+4. An unavailable API, stale or incomplete data, or invalid model output
+   never becomes a confirmation. Confirm the results on held-out historical
+   data and review the logs before connecting an optional private Telegram
+   report. No live trading or automatic execution is part of this integration.
+
+A local synthetic connectivity check is `python -m fxbot.groq_review`, with
+the key supplied through the environment. Tests mock all HTTP calls.
