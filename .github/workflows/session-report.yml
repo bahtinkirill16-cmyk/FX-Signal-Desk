@@ -1,0 +1,41 @@
+name: session-report
+on:
+  schedule:
+    - cron: "20 7,9,17,22 * * *"
+  workflow_dispatch:
+    inputs:
+      demo:
+        description: "Use fictional data only (no external calls)"
+        type: boolean
+        default: true
+      groq:
+        description: "Allow one Groq review of a fresh hypothesis in live report"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build report without notifications
+        run: |
+          args=()
+          if [ "$DEMO" = "true" ]; then args+=(--demo); fi
+          if [ "$GROQ" = "true" ]; then args+=(--groq); fi
+          python -m fxbot.session_desk "${args[@]}"
+        env:
+          DEMO: ${{ github.event_name == 'workflow_dispatch' && inputs.demo }}
+          GROQ: ${{ (github.event_name == 'schedule' && vars.GROQ_REVIEW_ENABLED == '1') || inputs.groq }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: session-report
+          path: reports/session/
