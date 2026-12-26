@@ -1,24 +1,86 @@
 name: telegram-test
-# Press "Run workflow" to check that your Telegram bot can message you.
 on:
   workflow_dispatch:
-
+    inputs:
+      btc_demo:
+        description: "Send one fictional BTCUSDT card to the single configured private Telegram chat"
+        type: boolean
+        default: false
 permissions:
   contents: read
-
 jobs:
   test:
+    if: github.ref == 'refs/heads/btc-telegram-demo' && inputs.btc_demo
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Send test message
-        run: python -m fxbot telegram-test
+      - name: Send exactly one fictional BTC test card
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import http.client, json, os, re, sys
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"[1-9][0-9]*", chat):
+              print("[btc-demo] blocked: missing token or not exactly one positive private chat ID")
+              sys.exit(2)
+          target = int(chat)
+          text = """🧪 ТЕСТ / DEMO • BTCUSDT
+          НЕ ТОРГОВАЯ РЕКОМЕНДАЦИЯ. НЕ ОТКРЫВАТЬ СДЕЛКУ.
+          Все котировки, объём и условия ниже вымышлены.
+
+          ━━━━━━━━━━━━━━━━━━
+          BTCUSDT | LONG • учебный сценарий
+          Тип: краткосрочный | Trigger: M15
+          Narrative: H4/H1 — условно бычья структура
+          POI: условная зона 49 700–49 900
+          Trigger: симуляция снятия минимума, возврата и импульса M15
+          VC: условное 1,8× медианного объёма
+
+          📍 Entry: 50 000 USDT
+          🛑 SL: 49 700 USDT
+          🎯 TP1: 50 300 (1R)
+          🎯 TP2: 50 450 (1,5R)
+          🎯 TP3: 50 600 (2R)
+          🎯 TP4: 50 900 (3R)
+
+          Риск: 300 USDT на 1 BTC (учебный).
+          Исходы при 25% на каждую цель до расходов:
+          SL сразу −1R | TP1→SL −0,50R
+          TP2→SL +0,125R | TP3→SL +0,875R
+          TP4 полностью +1,875R
+          При переносе остатка в BE после TP1: +0,25R / +0,625R / +1,125R.
+          ━━━━━━━━━━━━━━━━━━
+          Это проверка формата и доставки. Не рыночные данные, не результат Groq, не ордер."""
+          def api(method, payload):
+              conn = http.client.HTTPSConnection("api.telegram.org", timeout=15)
+              try:
+                  conn.request("POST", "/bot"+token+"/"+method,
+                               body=json.dumps(payload,ensure_ascii=False).encode("utf-8"),
+                               headers={"Content-Type":"application/json"})
+                  response=conn.getresponse()
+                  if response.status != 200:
+                      print(f"[btc-demo] {method} HTTP {response.status}")
+                      return None
+                  obj=json.loads(response.read(65536))
+                  return obj.get("result") if obj.get("ok") is True else None
+              except (OSError,ValueError,TypeError,http.client.HTTPException):
+                  print(f"[btc-demo] {method} failed (network/response)")
+                  return None
+              finally:
+                  conn.close()
+          verified=api("getChat",{"chat_id":target})
+          if not isinstance(verified,dict) or verified.get("type")!="private" or verified.get("id")!=target:
+              print("[btc-demo] blocked: configured destination not verified as private")
+              sys.exit(3)
+          sent=api("sendMessage",{"chat_id":target,"text":text})
+          if not isinstance(sent,dict) or sent.get("chat",{}).get("id")!=target or not sent.get("message_id"):
+              print("[btc-demo] send not confirmed; no automatic retry")
+              sys.exit(4)
+          print("[btc-demo] Telegram accepted exactly one clearly labelled fictional BTCUSDT card in a private chat")
+          PY
