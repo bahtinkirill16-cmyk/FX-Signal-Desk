@@ -155,6 +155,52 @@ def structure(frame):
     return "RANGE"
 
 
+def outcome_matrix(plan, fractions=(.25,.25,.25,.25)):
+    """Enumerate finite exit paths for a hypothetical four-target position.
+
+    Gross R is normalized to the whole initial entry-to-SL risk. Costs and gap
+    values are *illustrative assumptions* in R, not broker quotes or probabilities.
+    A touched target is treated as filled; real execution may differ.
+    """
+    if len(fractions)!=4 or any(not math.isfinite(f) or f<=0 for f in fractions) or not math.isclose(sum(fractions),1):
+        raise ValueError("four positive fractions summing to one required")
+    side=1 if plan["side"]=="LONG" else -1 if plan["side"]=="SHORT" else 0
+    entry,stop=float(plan["entry"]),float(plan["sl"])
+    risk=side*(entry-stop)
+    tp=[float(plan[f"tp{i}"]) for i in range(1,5)]
+    if not side or not math.isfinite(risk) or risk<=0:
+        raise ValueError("invalid risk")
+    rewards=[side*(t-entry)/risk for t in tp]
+    if any(not math.isfinite(r) or r<=0 for r in rewards) or any(b<=a for a,b in zip(rewards,rewards[1:])):
+        raise ValueError("targets must be strictly ordered on profitable side")
+    paths=[]
+    def add(name,n,exit_r,policy):
+        realized=sum(fractions[i]*rewards[i] for i in range(n))
+        remaining=sum(fractions[n:])
+        gross=realized+remaining*exit_r
+        # Gap stress only affects surviving position at an adverse stop.
+        gap=gross-.25*remaining if policy in ("initial_stop","breakeven") else gross
+        paths.append({"path":name,"targets_filled":n,"remaining_fraction_before_final_exit":round(remaining,6),
+                      "policy":policy,"gross_R":round(gross,4),
+                      "net_R_cost_0_05":round(gross-.05,4),
+                      "net_R_cost_0_10":round(gross-.10,4),
+                      "stress_R_cost_0_10_gap_0_25":round(gap-.10,4)})
+    paths.append({"path":"entry_not_filled_or_expired","targets_filled":0,"policy":"no_fill",
+                  "gross_R":0,"net_R_cost_0_05":0,"net_R_cost_0_10":0,"stress_R_cost_0_10_gap_0_25":0})
+    add("SL_before_TP1",0,-1,"initial_stop")
+    for n in (1,2,3):
+        add(f"TP1_to_TP{n}_then_SL",n,-1,"initial_stop")
+        add(f"TP1_to_TP{n}_then_BE",n,0,"breakeven")
+    add("all_four_targets",4,0,"all_targets")
+    return {"assumption":"equal fractions by default; alternative initial SL and BE after TP1 policies; filled target prices assumed",
+            "risk_unit_price_distance":round(risk,8),"target_R":[round(x,4) for x in rewards],
+            "fractions":list(fractions),"paths":paths,
+            "other_outcomes":["open_at_timeout: mark remaining volume at actual exit price; no fixed R",
+                              "same-bar TP and SL: order unknown from OHLC; conservative stop-first if replaying",
+                              "gaps/spread/fees may exceed stress assumptions; no bounded maximum loss guaranteed"],
+            "probabilities":"not estimated; requires independent cost-inclusive historical replay of identical entry/exit rules"}
+
+
 def candidate(df, history, now, symbol, complete, profile):
     """Experimental M15 trigger and VC. Short = H1; medium = H1+H4.
 
@@ -227,9 +273,11 @@ def candidate(df, history, now, symbol, complete, profile):
         if min([entry,stop,*tp])<=0:
             return {"status":"WAIT","reason":"invalid price"}
         obstacles=[k.upper() for k in ("poc","val","vah") if profile and 0<side*(profile[k]-entry)<side*(tp[-1]-entry)]
-        return {"status":status,"side":out["side"],"entry":entry,"sl":stop,"tp1":tp[0],"tp2":tp[1],
+        plan = {"status":status,"side":out["side"],"entry":entry,"sl":stop,"tp1":tp[0],"tp2":tp[1],
                 "tp3":tp[2],"tp4":tp[3],"tp":tp,"r_multiples":list(RR),"obstacles":obstacles,
                 "confirmation_utc":closed.isoformat(),"expires_utc":(closed+pd.Timedelta(minutes=15)).isoformat()}
+        plan["outcome_matrix"] = outcome_matrix(plan)
+        return plan
     out["short_term"]=levels(sl)
     if narrative["H4"]==want and len(h1):
         wider=min(sl,float(h1.low.iloc[-1])) if side==1 else max(sl,float(h1.high.iloc[-1]))
