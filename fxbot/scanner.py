@@ -7,6 +7,7 @@ import os
 import pandas as pd
 
 from . import DEFAULT_SYMBOLS
+from .alerts import BAR_MIN, analysis_timing, signal_window, workflow_timing
 from .analysis import analyze, format_text
 from .config import load as load_config
 from .data import load_frames
@@ -14,8 +15,8 @@ from .modes import MODES
 from .news import fetch_news, upcoming_high
 from .notify import send
 from .workflow import evaluate
+from .groq_review import Reviewer, FRAMES
 
-BAR_MIN = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
 GRADE_RANK = {"A": 3, "B": 2, "C": 1, "D": 0}
 
 
@@ -26,12 +27,40 @@ def closed_only(df: pd.DataFrame, iv: str, now: pd.Timestamp) -> pd.DataFrame:
     return df
 
 
-def scan(symbols=None, modes=None, notify=True, min_grade="B", state_path=".state/seen.json") -> list[dict]:
+def _ready(sym, mode, timing, now):
+    if not timing:
+        print(f"[scan] {sym} {mode}: skipped invalid signal time")
+        return False
+    try:
+        close, deadline = signal_window(**timing)
+    except (TypeError, ValueError, OverflowError):
+        print(f"[scan] {sym} {mode}: skipped invalid signal time")
+        return False
+    if not close <= now < deadline:
+        why = "unclosed" if now < close else "expired"
+        print(f"[scan] {sym} {mode}: skipped {why} signal "
+              f"(close={close.isoformat()}, deadline={deadline.isoformat()}, checked={now.isoformat()})")
+        return False
+    return True
+
+
+def _timing(fn, signal):
+    try:
+        return fn(signal)
+    except (KeyError, TypeError):
+        return None
+
+
+def scan(symbols=None, modes=None, notify=True, min_grade="B", state_path=".state/seen.json", *, clock=None) -> list[dict]:
     symbols = symbols or DEFAULT_SYMBOLS
     modes = modes or list(MODES)
     seen = set(json.load(open(state_path))) if os.path.exists(state_path) else set()
-    now = pd.Timestamp.now(tz="UTC")
+    clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
     fresh = []
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    reviewer = Reviewer(os.path.join(os.path.dirname(state_path), "groq_quota.json"), api_key) if (
+        os.getenv("GROQ_REVIEW_ENABLED") == "1" and api_key
+    ) else None
 
     cfg = load_config()
     wf = cfg["workflow"]
@@ -39,9 +68,12 @@ def scan(symbols=None, modes=None, notify=True, min_grade="B", state_path=".stat
     need = {MODES[m]["interval"] for m in modes} | {MODES[m]["htf"] for m in modes if MODES[m]["htf"]}
     if "scalp" in modes:  # scalp runs through the 1h plan -> 15m setup -> 5m execution workflow
         need |= {wf["plan"], wf["setup"], wf["execute"]} | ({wf["precision"]} if wf["use_precision"] else set())
+    if reviewer is not None:
+        need |= set(FRAMES)
     frames = load_frames(symbols, sorted(need))
     news = fetch_news()
     events = news["events"] if news.get("ok") else []
+    now = clock()
 
     for sym in symbols:
         for mode in modes:
@@ -59,9 +91,17 @@ def scan(symbols=None, modes=None, notify=True, min_grade="B", state_path=".stat
                 key = f"{sym}|workflow|{sg['strategy_key']}|{sg['direction']}|{sg['entry_zone']}"
                 if key in seen:
                     continue
+                timing = _timing(workflow_timing, sg)
+                if not _ready(sym, mode, timing, clock()):
+                    continue
+                text = format_workflow(r)
+                if not _ready(sym, mode, timing, clock()):
+                    continue
                 seen.add(key)
                 fresh.append(r)
-                (send if notify else print)(format_workflow(r))
+                (send if notify else print)(text)
+                if reviewer is not None:
+                    reviewer.review(sym, mode, sg, timing, frames.get(sym, {}), clock())
                 continue
             try:
                 df = frames.get(sym, {}).get(m["interval"])
@@ -82,13 +122,20 @@ def scan(symbols=None, modes=None, notify=True, min_grade="B", state_path=".stat
             key = f"{sym}|{mode}|{s['strategy']}|{s['side']}|{s['time']}"
             if key in seen:
                 continue
-            seen.add(key)
-            fresh.append(an)
+            timing = _timing(analysis_timing, an)
+            if not _ready(sym, mode, timing, clock()):
+                continue
             text = format_text(an)
             warn = upcoming_high(events, sym, now)
             if warn:
                 text += "\n" + warn
+            if not _ready(sym, mode, timing, clock()):
+                continue
+            seen.add(key)
+            fresh.append(an)
             (send if notify else print)(text)
+            if reviewer is not None:
+                reviewer.review(sym, mode, s, timing, frames.get(sym, {}), clock())
 
     os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
     json.dump(sorted(seen)[-500:], open(state_path, "w"))

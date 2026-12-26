@@ -6,20 +6,22 @@ import numpy as np
 import pandas as pd
 
 from fxbot import load_symbols
-from fxbot.data import resample, split_bulk, synthetic
+from fxbot.data import resample, split_bulk, synthetic, yf_symbol
 from fxbot.modes import TIMEFRAMES
 from fxbot.news import ccys_of, parse_events, sample_news, upcoming_high
 
 
-def test_pairs_file_has_all_28_forex_pairs():
-    syms = load_symbols("pairs.txt")
-    majors = ["EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"]
-    have = set(syms)
-    pairs = {frozenset((s[:3], s[3:])) for s in have if len(s) == 6 and not s.startswith("X")}
-    need = {frozenset((a, b)) for i, a in enumerate(majors) for b in majors[i + 1:]}
-    assert need <= pairs, sorted(tuple(sorted(x)) for x in need - pairs)
-    assert "XAUUSD" in have and "XAGUSD" in have
-    assert len(have) == len(syms)  # no duplicates
+def test_pairs_file_has_only_the_configured_scan_symbols():
+    expected = {
+        "XAUUSD": "GC=F",
+        "GER40": "^GDAXI",
+        "EURUSD": "EURUSD=X",
+        "NASDAQ": "^NDX",
+    }
+    symbols = load_symbols("pairs.txt")
+    assert set(symbols) == set(expected)
+    assert len(symbols) == len(expected)  # no duplicates
+    assert {symbol: yf_symbol(symbol) for symbol in symbols} == expected
 
 
 def test_news_parsing_and_colours():
