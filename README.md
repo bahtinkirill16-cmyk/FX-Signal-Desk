@@ -407,3 +407,13 @@ The latest completed and current active session are labelled separately.
 
 Do not infer trading performance from these tests. Inspect results and run
 cost-inclusive historical evaluation before relying on any scenario.
+
+For each confirmed reference hypothesis, Session Desk also computes a finite
+outcome matrix assuming four equal 25% partial exits: no fill/expiry, initial
+SL before any target, TP1 / TP2 / TP3 followed by original SL or alternative
+breakeven stop, and all four targets. It shows gross R and illustrative
+0.05R/0.10R cost and 0.25R adverse-stop-gap stress, not actual broker costs.
+An open/time-out position requires its actual mark, and OHLC cannot determine
+TP/SL order within the same candle. This is a risk scenario calculation, **not**
+a forecast or probability estimate; validate the same rules in out-of-sample
+historical replay before making performance claims.
