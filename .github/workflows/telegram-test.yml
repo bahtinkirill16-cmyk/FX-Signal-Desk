@@ -1,24 +1,32 @@
 name: telegram-test
-# Press "Run workflow" to check that your Telegram bot can message you.
 on:
   workflow_dispatch:
-
+    inputs:
+      btc_live_review:
+        description: "Send one current BTCUSDT chart only to the configured private Telegram chat"
+        type: boolean
+        default: false
 permissions:
   contents: read
-
 jobs:
   test:
+    if: github.ref == 'refs/heads/btc-private-live-review' && inputs.btc_live_review
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
-      - name: Send test message
-        run: python -m fxbot telegram-test
+      - run: pip install -r requirements.txt pillow
+      - name: Compare historical BTC scenarios
+        run: |
+          python btc_historical.py || echo "[btc-review] historical data unavailable; no fabricated probabilities"
+      - name: Build current M15 chart
+        run: python btc_live_chart.py
+      - name: Send exactly one private chart
+        run: python btc_send.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
