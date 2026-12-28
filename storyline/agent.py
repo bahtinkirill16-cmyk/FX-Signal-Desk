@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from .feeds import MARKET_SEARCH, SOURCE, collect
+from . import paper_rr
 from .model import DIGITS, HOUR, MSK, SYMBOLS, Plan, cost, outcome, ready, swing
 
 CACHE = Path(".state/storyline.json")
@@ -196,12 +197,21 @@ def persist(state, path):
     temp.replace(path)
 
 
-def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender=deliver, path=CACHE):
+def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender=deliver, path=CACHE, paper=False, paper_dir=Path(".paper-report")):
+    if paper and not send:
+        raise ValueError("paper ledger requires the ordinary paper scan, not preview")
     now = int(clock())
     state = json.loads(path.read_text(encoding="utf-8")) if send and path.exists() else {}
     pending = state.pop("pending", {})
+    ledger = state.pop("paper_rr", None)
     state = {k: v for k, v in state.items() if isinstance(v, int) and v > now - 7 * 86400}
     state["pending"] = pending
+    if paper and ledger is None:
+        ledger = paper_rr.new_ledger(now)
+    if ledger is not None:
+        if ledger.get("version") != paper_rr.VERSION:
+            raise ValueError("incompatible paper ledger; preserve state")
+        state["paper_rr"] = ledger
     slot = window(now)
     first = launch and "launch-v1" not in state
     brief = first or bool(slot and slot not in state) or not send
@@ -209,6 +219,10 @@ def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender
     now = int(clock())
     events = data["calendar"][0] if "calendar" in data else None
     sent = 0
+    if paper:
+        paper_rr.advance(ledger, data, now)
+        persist(state, path)
+        paper_rr.report(ledger, now, paper_dir)
 
     def publish(text, keys, until=None):
         nonlocal sent
@@ -218,6 +232,8 @@ def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender
                 if k:
                     state[k] = until if until else now
             persist(state, path)
+            if paper:
+                paper_rr.report(ledger, int(clock()), paper_dir)
         else:
             print(text)
         sent += 1
@@ -262,8 +278,11 @@ def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender
         if state.get(cooldown, 0) > p.signal or news_risk(p, events):
             print(sym, "cooldown or news filter")
             continue
-        if ready(p, int(clock()), forming):
+        checked_at = int(clock())
+        if ready(p, checked_at, forming):
             pending[sym] = asdict(p)
+            if paper:
+                paper_rr.register(ledger, p, checked_at)
             publish(card(p), [cooldown], p.end)
             print(sym, "paper scenario")
         else:
@@ -291,6 +310,9 @@ def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender
         for k in range(0, len(ids), 8):
             title = "Важные события в течение часа" if mode == "warning" else "Вышли данные"
             publish(f"<b>{title} · МСК</b>\n" + "\n".join(rows[k : k + 8]), ids[k : k + 8])
+    if paper:
+        persist(state, path)
+        paper_rr.report(ledger, int(clock()), paper_dir)
     print(
         f"Summary: markets={sum(s in data for s in SYMBOLS)}/4 calendar={events is not None} "
         f"messages={sent} mode={'paper' if send else 'preview'}"
@@ -304,5 +326,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--send", action="store_true")
     parser.add_argument("--launch", action="store_true")
+    parser.add_argument("--paper-account", action="store_true", help="Maintain the virtual RR comparison ledger")
     opts = parser.parse_args()
-    scan(send=opts.send, launch=opts.launch)
+    scan(send=opts.send, launch=opts.launch, paper=opts.paper_account)
