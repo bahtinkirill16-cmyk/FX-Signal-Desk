@@ -1,12 +1,21 @@
 name: scan
-# Looks for setups every 15 minutes on weekdays and sends graded ones to Telegram.
+
 on:
   schedule:
-    - cron: "*/5 * * * 1-5"
+    - cron: "4,19,34,49 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - "storyline/**"
+      - ".github/workflows/scan.yml"
   workflow_dispatch:
     inputs:
       groq_smoke:
         description: "Test Groq on fictional data only (no scan or Telegram)"
+        type: boolean
+        default: false
+      preview:
+        description: "Check sources only, no Telegram"
         type: boolean
         default: false
 
@@ -24,6 +33,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -32,28 +43,42 @@ jobs:
       - run: python -m fxbot.groq_review
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+
   scan:
-    if: github.event_name != 'workflow_dispatch' || !inputs.groq_smoke
+    if: github.ref == 'refs/heads/main' && !inputs.groq_smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Remember which setups were already sent
-        uses: actions/cache@v4
+      - name: Check signal rules
+        run: python -m unittest discover -s tests -p test_storyline.py
+      - uses: actions/cache/restore@v4
+        if: ${{ !inputs.preview }}
         with:
-          path: .state
-          key: state-${{ github.run_id }}
-          restore-keys: state-
-      - name: Scan markets
-        run: python -m fxbot scan
+          path: .state/storyline.json
+          key: storyline-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: storyline-v1-
+      - name: Preview sources
+        if: inputs.preview
+        run: python -m storyline.agent
+      - name: Check four markets and deliver private paper alerts
+        if: ${{ !inputs.preview }}
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROQ_REVIEW_ENABLED: ${{ vars.GROQ_REVIEW_ENABLED }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          set -o pipefail
+          args=(--send)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--launch); fi
+          python -m storyline.agent "${args[@]}" | tee "$RUNNER_TEMP/market-scan.log"
+          grep -E '^Summary:|^Telegram accepted|^Feed ' "$RUNNER_TEMP/market-scan.log" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        if: always() && !inputs.preview && hashFiles('.state/storyline.json') != ''
+        with:
+          path: .state/storyline.json
+          key: storyline-v1-${{ github.run_id }}-${{ github.run_attempt }}
