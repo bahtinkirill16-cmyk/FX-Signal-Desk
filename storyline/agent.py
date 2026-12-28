@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from .feeds import MARKET_SEARCH, SOURCE, collect
-from . import paper_rr
+from . import paper_rr, telegram_commands
 from .model import DIGITS, HOUR, MSK, SYMBOLS, Plan, cost, outcome, ready, swing
 
 CACHE = Path(".state/storyline.json")
@@ -156,6 +156,46 @@ def card(p):
     )
 
 
+def signal_reply(now, data, events, pending):
+    """One concise reply using only the ordinary, currently valid paper scenario."""
+    checked = local(now, '%d.%m %H:%M')
+    if events is None:
+        return f"<b>/signal · {checked} МСК · WAIT</b>\nНет календаря, вход не подтверждён."
+    valid = []
+    fresh = 0
+    unavailable = []
+    for sym in SYMBOLS:
+        if sym not in data:
+            unavailable.append(sym)
+            continue
+        bars, forming = data[sym]
+        if not bars or bars[-1].t + HOUR != now // HOUR * HOUR or forming is None:
+            unavailable.append(sym)
+            continue
+        fresh += 1
+        if sym not in pending:
+            continue
+        p = Plan(**pending[sym])
+        if p.signal != bars[-1].t + HOUR or news_risk(p, events) or not ready(p, now, forming):
+            continue
+        valid.append(p)
+    lines = [f"<b>/signal · {checked} МСК · ДЕМО H1</b>"]
+    if not valid:
+        lines += ["WAIT ⏳ Нет подтверждённого входа.", f"Свежие данные: {fresh}/{len(SYMBOLS)}."]
+        if unavailable:
+            lines.append("Пауза/нет свежей свечи: " + ", ".join(unavailable))
+    else:
+        for p in valid:
+            fmt = lambda x: money(p.symbol, x)
+            direction = 'LONG' if p.side > 0 else 'SHORT'
+            lines.extend([f"\n<b>#{p.symbol} {direction}</b>",
+                          f"Entry (ориентир) {fmt(p.entry)}", f"SL {fmt(p.stop)}", f"TP {fmt(p.target)}",
+                          f"Проверить открытие H1 {local(p.start)} МСК; допуск ±0,25R.",
+                          f"{SOURCE[p.symbol]} · закрытие H1 {local(p.signal)} МСК"])
+        lines.append("Учебные сценарии, не исполненные сделки.")
+    return "\n".join(lines)
+
+
 def deliver(message):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -197,15 +237,18 @@ def persist(state, path):
     temp.replace(path)
 
 
-def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender=deliver, path=CACHE, paper=False, paper_dir=Path(".paper-report")):
-    if paper and not send:
-        raise ValueError("paper ledger requires the ordinary paper scan, not preview")
+def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender=deliver, path=CACHE, paper=False, paper_dir=Path(".paper-report"), commands=False, command_poll=telegram_commands.poll):
+    if (paper or commands) and not send:
+        raise ValueError("paper ledger and commands require the ordinary paper scan, not preview")
     now = int(clock())
     state = json.loads(path.read_text(encoding="utf-8")) if send and path.exists() else {}
     pending = state.pop("pending", {})
     ledger = state.pop("paper_rr", None)
+    cursor = state.pop("telegram_commands", {})
     state = {k: v for k, v in state.items() if isinstance(v, int) and v > now - 7 * 86400}
     state["pending"] = pending
+    if commands or cursor:
+        state["telegram_commands"] = cursor
     if paper and ledger is None:
         ledger = paper_rr.new_ledger(now)
     if ledger is not None:
@@ -310,6 +353,9 @@ def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender
         for k in range(0, len(ids), 8):
             title = "Важные события в течение часа" if mode == "warning" else "Вышли данные"
             publish(f"<b>{title} · МСК</b>\n" + "\n".join(rows[k : k + 8]), ids[k : k + 8])
+    if commands:
+        command_poll(cursor, int(clock()), lambda: signal_reply(int(clock()), data, events, pending),
+                     sender, lambda: persist(state, path))
     if paper:
         persist(state, path)
         paper_rr.report(ledger, int(clock()), paper_dir)
@@ -327,5 +373,6 @@ if __name__ == "__main__":
     parser.add_argument("--send", action="store_true")
     parser.add_argument("--launch", action="store_true")
     parser.add_argument("--paper-account", action="store_true", help="Maintain the virtual RR comparison ledger")
+    parser.add_argument("--telegram-commands", action="store_true", help="Handle /signal requests in the configured private chat")
     opts = parser.parse_args()
-    scan(send=opts.send, launch=opts.launch, paper=opts.paper_account)
+    scan(send=opts.send, launch=opts.launch, paper=opts.paper_account, commands=opts.telegram_commands)
