@@ -73,12 +73,27 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -o pipefail
-          args=(--send)
+          args=(--send --paper-account)
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--launch); fi
           python -m storyline.agent "${args[@]}" | tee "$RUNNER_TEMP/market-scan.log"
-          grep -E '^Summary:|^Telegram accepted|^Feed |^RSS:' "$RUNNER_TEMP/market-scan.log" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^Summary:|^Telegram accepted|^Feed |^RSS:|^Paper RR:' "$RUNNER_TEMP/market-scan.log" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4
         if: always() && !inputs.preview && hashFiles('.state/storyline.json') != ''
         with:
           path: .state/storyline.json
           key: storyline-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save demo account statistics without pending price levels
+        if: always() && !inputs.preview && hashFiles('.paper-report/summary.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-rr-account
+          path: .paper-report/
+          include-hidden-files: true
+          retention-days: 30
+      - name: Show paper RR summary
+        if: always() && !inputs.preview && hashFiles('.paper-report/summary.txt') != ''
+        run: |
+          echo '### Virtual RR account (not real trades)' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          cat .paper-report/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
