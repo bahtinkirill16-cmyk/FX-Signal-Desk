@@ -73,10 +73,10 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -o pipefail
-          args=(--send --paper-account)
+          args=(--send --paper-account --telegram-commands)
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--launch); fi
           python -m storyline.agent "${args[@]}" | tee "$RUNNER_TEMP/market-scan.log"
-          grep -E '^Summary:|^Telegram accepted|^Feed |^RSS:|^Paper RR:' "$RUNNER_TEMP/market-scan.log" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^Summary:|^Telegram accepted|^Feed |^RSS:|^Paper RR:|^Telegram /signal' "$RUNNER_TEMP/market-scan.log" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4
         if: always() && !inputs.preview && hashFiles('.state/storyline.json') != ''
         with:
