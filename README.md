@@ -368,3 +368,54 @@ Storyline/AMD classifications are hypotheses, not a proven trading strategy.
 
 A local synthetic connectivity check is `python -m fxbot.groq_review`, with
 the key supplied through the environment. Tests mock all HTTP calls.
+
+### Session Desk — BTCUSDT, market sessions and M15 hypotheses
+
+Separate read-only analysis, without modifying the existing four-symbol scanner,
+order execution or Telegram delivery. Run `python -m fxbot.session_desk --demo`
+for fictional data, or `python -m fxbot.session_desk` for current public data.
+The report looks at Sydney (08–17 local), Tokyo (09–18), London (08–17)
+and New York (08–17), with daylight-saving-aware local windows. These are
+analytical windows, not guaranteed exchange or broker trading hours.
+The latest completed and current active session are labelled separately.
+
+- Instruments: XAUUSD (Yahoo GC futures proxy), EURUSD (indicative FX), GER40
+  and NASDAQ (cash index proxies), and actual Binance spot BTCUSDT.
+- **Narrative:** H1/H4 structure from complete candles. **POI:** experimental
+  first-hour session range. **Trigger:** closed M15 sweep, reclaim and
+  subsequent displacement. **VC:** M15 volume must be at least 1.5 times
+  the median of the previous 12 complete M15 bars. This rule is provisional,
+  not a validated full Storyline/AMD strategy.
+- Short-term: H1 aligned and H4 aligned or ranging. Medium-term: both H1
+  and H4 aligned, with a wider structural stop if applicable. Entry is the
+  confirmation candle's close, SL beyond the observed sweep, TP1–TP4 at
+  1/1.5/2/3R. These are reference hypotheses, never orders. Expired and completed
+  sessions are historical. Missing data, VC unavailable or unconfirmed setup = WAIT.
+- **Volume profile:** 40 price bins; candle volume apportioned uniformly over
+  each 5m high–low range; POC and contiguous 70% value area (VAH/VAL) are
+  approximate. Binance spot BTC volume and GC futures contract volume are
+  reported separately. There is no reliable centralized traded volume on the
+  indicative FX and cash index feeds; no fabricated POC/VAH/VAL or VC.
+- Results: self-contained interactive HTML with M15 candles and volume profiles
+  where available, plus timestamped JSON with data coverage, source, hypotheses
+  and all four targets (if confirmed). No output is sent to Telegram.
+- GitHub Actions `session-report`: automatic artifact-only reports at
+  07:20, 09:20, 17:20, 22:20 UTC daily, including weekends for BTC.
+  These times are after the later local session closes; GitHub may delay runs.
+  Manual demo mode is default. An optional Groq review (maximum one request per
+  report, public market information only) is restricted to a fresh qualified
+  active-session hypothesis; scheduled runs use `GROQ_REVIEW_ENABLED`.
+  API failure cannot turn WAIT into a signal.
+
+Do not infer trading performance from these tests. Inspect results and run
+cost-inclusive historical evaluation before relying on any scenario.
+
+For each confirmed reference hypothesis, Session Desk also computes a finite
+outcome matrix assuming four equal 25% partial exits: no fill/expiry, initial
+SL before any target, TP1 / TP2 / TP3 followed by original SL or alternative
+breakeven stop, and all four targets. It shows gross R and illustrative
+0.05R/0.10R cost and 0.25R adverse-stop-gap stress, not actual broker costs.
+An open/time-out position requires its actual mark, and OHLC cannot determine
+TP/SL order within the same candle. This is a risk scenario calculation, **not**
+a forecast or probability estimate; validate the same rules in out-of-sample
+historical replay before making performance claims.
