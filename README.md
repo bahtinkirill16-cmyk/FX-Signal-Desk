@@ -1,3 +1,5 @@
+**[Аналитик H1 и результаты проверки](guides/STORYLINE_RU.md)** · XAUUSD, GER40, BTCUSD, EURUSD. Сценарии в Telegram работают в режиме демо. Прибыльность не подтверждена.
+
 <div align="center">
 
 <img src="assets/banner.png" alt="FX Signal Desk" width="100%">

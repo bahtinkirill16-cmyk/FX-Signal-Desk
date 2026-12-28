@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from storyline.agent import deliver, digest, news_risk, scan, window
 from storyline.feeds import Event, separate, stamp
-from storyline.model import Bar, HOUR, outcome, ready, swing
+from storyline.model import HOUR, Bar, outcome, ready, swing
 
 T = stamp("2026-12-28T11:00:00Z")
 
