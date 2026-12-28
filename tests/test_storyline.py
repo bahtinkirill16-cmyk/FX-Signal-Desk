@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from storyline.agent import deliver, digest, news_risk, scan, window
-from storyline.feeds import Event, separate, stamp
+from storyline.feeds import Event, headlines, separate, stamp
 from storyline.model import HOUR, Bar, outcome, ready, swing
 
 T = stamp("2026-12-28T11:00:00Z")
@@ -159,6 +159,43 @@ class TestDesk(unittest.TestCase):
         self.assertEqual(window(stamp("2026-12-28T05:00:00Z")), "brief-20261228-8")
         text, _ = digest(T, {"calendar": ([Event(T + 10, "USD", "<&", "high")], "test")}, [], {})
         self.assertIn("&lt;&amp;", text)
+
+    def test_subject_feed_and_safe_links(self):
+        items = [
+            ("DAX Aktien Monday", "https://news.google.com/market"),
+            ("Other story", "https://news.google.com/other"),
+            ("DAX Aktien Tuesday", "https://news.google.com.example.org/test"),
+        ]
+        xml = (
+            "<rss><channel>"
+            + "".join(
+                f"<item><title>{title}</title><link>{url}</link><pubDate>Mon, 28 Dec 2026 10:00:00 GMT</pubDate></item>"
+                for title, url in items
+            )
+            + "</channel></rss>"
+        )
+        with patch("storyline.feeds.fetch", return_value=xml.encode()):
+            result = headlines("Индекс DAX", T)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0][2], items[0][0])
+        msg, _ = digest(T, {"Индекс DAX": result}, ["FXStreet"], {})
+        self.assertIn("DAX Aktien Monday", msg)
+        self.assertIn("Недоступны · FXStreet", msg)
+
+    def test_deploy_with_cached_launch_does_not_repeat(self):
+        sent = []
+        data = {"XAUUSD": (self.x, None), "calendar": ([], "demo")}
+        for _ in range(2):
+            scan(
+                True,
+                True,
+                clock=lambda: T - 9 * HOUR,
+                collector=lambda *a: (data, []),
+                sender=sent.append,
+                path=self.path,
+            )
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Агент запущен", sent[0])
 
     def test_economic_notice_once(self):
         messages = []

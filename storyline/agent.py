@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from .feeds import RSS, SOURCE, collect
+from .feeds import MARKET_SEARCH, SOURCE, collect
 from .model import DIGITS, HOUR, MSK, SYMBOLS, Plan, cost, outcome, ready, swing
 
 CACHE = Path(".state/storyline.json")
@@ -110,12 +110,21 @@ def digest(now, data, failed, seen, first=False):
             f'<a href="https://www.forexfactory.com/calendar">Полный календарь</a> · данные {provider}'
         )
     fresh = []
-    for source in RSS:
+    for source in ("ФРС", "ЕЦБ", "Рынки", *MARKET_SEARCH, "FXStreet", "Cointelegraph"):
         for t, name, title, link in data.get(source, []):
             uid = key(title.casefold())
             if uid not in seen and uid not in fresh:
                 item = f'{local(t, "%d.%m %H:%M")} · <a href="{html.escape(link, quote=True)}">{html.escape(name)}</a> — {html.escape(title)}'
-                if len(item) + sum(len(s) for s in lines) < 3740:
+                # Telegram counts message length after HTML parsing, excluding URLs.
+                size = (
+                    len(
+                        html.unescape(re.sub("<[^>]+>", "", "\n".join([*lines, item]))).encode(
+                            "utf-16-le"
+                        )
+                    )
+                    // 2
+                )
+                if size < 3650:
                     if not fresh:
                         lines += ["", "<b>Новые публикации</b>"]
                     lines.append(item)
@@ -196,7 +205,7 @@ def scan(send=False, launch=False, *, clock=time.time, collector=collect, sender
     slot = window(now)
     first = launch and "launch-v1" not in state
     brief = first or bool(slot and slot not in state) or not send
-    data, failed = collector(now, brief)
+    data, failed = collector(now, brief or launch)
     now = int(clock())
     events = data["calendar"][0] if "calendar" in data else None
     sent = 0
