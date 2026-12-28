@@ -1,0 +1,55 @@
+Результаты до применения новостного фильтра. В Telegram используется только H1 trend.
+Время UTC. Для каждого ряда указаны число свечей, начало, граница 70% и последняя свеча.
+DD — максимальная просадка в R. PF — отношение суммы положительных результатов к модулю суммы отрицательных. 2x — двойные расходы.
+
+H1
+XAUUSD 34805 2021-01-03T23:00:00+00:00 2025-02-14T12:00:00+00:00 2026-12-21T03:00:00+00:00
+  train break: n=188 win=41.5% net=-28.34R mean=-0.151R PF=0.73 DD=40.18R 2x=-53.20R gaps=1
+  train reclaim: n=146 win=42.5% net=-19.60R mean=-0.134R PF=0.76 DD=27.58R 2x=-37.87R gaps=5
+  train trend: n=83 win=49.4% net=+12.54R mean=+0.151R PF=1.30 DD=6.38R 2x=+4.28R gaps=0
+  test break: n=71 win=42.3% net=-4.74R mean=-0.067R PF=0.87 DD=13.92R 2x=-7.71R gaps=0
+  test reclaim: n=62 win=56.5% net=+3.70R mean=+0.060R PF=1.15 DD=4.38R 2x=+0.93R gaps=1
+  test trend: n=45 win=40.0% net=-1.46R mean=-0.032R PF=0.95 DD=8.02R 2x=-3.06R gaps=0
+GER40 4032 2024-12-27T08:00:00+00:00 2026-05-26T11:00:00+00:00 2026-12-23T15:00:00+00:00
+  train break: n=30 win=43.3% net=-7.74R mean=-0.258R PF=0.54 DD=9.11R 2x=-8.54R gaps=0
+  train reclaim: n=27 win=40.7% net=-3.53R mean=-0.131R PF=0.70 DD=5.00R 2x=-4.18R gaps=0
+  train trend: n=18 win=33.3% net=-5.58R mean=-0.310R PF=0.27 DD=6.60R 2x=-5.97R gaps=0
+  test break: n=8 win=25.0% net=-2.79R mean=-0.348R PF=0.43 DD=4.12R 2x=-2.99R gaps=0
+  test reclaim: n=14 win=35.7% net=-2.79R mean=-0.199R PF=0.66 DD=3.34R 2x=-3.09R gaps=0
+  test trend: n=5 win=20.0% net=-2.05R mean=-0.409R PF=0.37 DD=3.24R 2x=-2.13R gaps=0
+BTCUSD 17424 2025-01-01T00:00:00+00:00 2026-05-24T04:00:00+00:00 2026-12-27T23:00:00+00:00
+  train break: n=111 win=44.1% net=-8.91R mean=-0.080R PF=0.82 DD=13.28R 2x=-28.61R gaps=0
+  train reclaim: n=120 win=43.3% net=-15.17R mean=-0.126R PF=0.70 DD=20.94R 2x=-35.61R gaps=0
+  train trend: n=75 win=37.3% net=-18.49R mean=-0.246R PF=0.61 DD=22.18R 2x=-31.03R gaps=0
+  test break: n=36 win=36.1% net=-11.99R mean=-0.333R PF=0.41 DD=14.80R 2x=-18.17R gaps=0
+  test reclaim: n=48 win=27.1% net=-23.81R mean=-0.496R PF=0.21 DD=23.81R 2x=-31.30R gaps=0
+  test trend: n=29 win=44.8% net=-2.93R mean=-0.101R PF=0.81 DD=7.01R 2x=-7.40R gaps=0
+EURUSD 12266 2024-12-30T00:00:00+00:00 2026-05-22T12:00:00+00:00 2026-12-25T22:00:00+00:00
+  train break: n=59 win=32.2% net=-17.07R mean=-0.289R PF=0.56 DD=17.55R 2x=-22.51R gaps=1
+  train reclaim: n=45 win=26.7% net=-14.94R mean=-0.332R PF=0.49 DD=19.09R 2x=-19.36R gaps=0
+  train trend: n=16 win=62.5% net=+3.47R mean=+0.217R PF=1.60 DD=2.66R 2x=+2.46R gaps=0
+  test break: n=24 win=12.5% net=-15.04R mean=-0.627R PF=0.20 DD=15.04R 2x=-18.09R gaps=0
+  test reclaim: n=5 win=0.0% net=-5.67R mean=-1.134R PF=0.00 DD=5.67R 2x=-6.38R gaps=0
+  test trend: n=7 win=42.9% net=+1.15R mean=+0.164R PF=1.43 DD=1.47R 2x=+0.44R gaps=0
+
+M15
+XAUUSD 32357 2025-01-02T01:00:00+00:00 2025-12-16T03:45:00+00:00 2026-05-15T23:45:00+00:00
+  train sweep: n=47 win=34.0% net=-12.42R mean=-0.264R PF=0.62 DD=15.83R 2x=-17.22R gaps=0
+  train retest: n=13 win=61.5% net=+3.36R mean=+0.259R PF=1.72 DD=1.48R 2x=+2.24R gaps=0
+  test sweep: n=18 win=50.0% net=+1.63R mean=+0.091R PF=1.17 DD=4.09R 2x=+0.84R gaps=0
+  test retest: n=7 win=85.7% net=+5.14R mean=+0.734R PF=5.82 DD=1.07R 2x=+4.89R gaps=0
+GER40 2006 2026-10-02T07:00:00+00:00 2026-11-30T10:30:00+00:00 2026-12-23T16:15:00+00:00
+  train sweep: n=3 win=0.0% net=-2.29R mean=-0.765R PF=0.00 DD=2.29R 2x=-2.41R gaps=0
+  train retest: n=1 win=0.0% net=-1.05R mean=-1.049R PF=0.00 DD=1.05R 2x=-1.10R gaps=0
+  test sweep: n=0 gaps=0
+  test retest: n=1 win=0.0% net=-1.08R mean=-1.079R PF=0.00 DD=1.08R 2x=-1.16R gaps=0
+BTCUSD 69696 2025-01-01T00:00:00+00:00 2026-05-24T04:45:00+00:00 2026-12-27T23:45:00+00:00
+  train sweep: n=43 win=53.5% net=+4.25R mean=+0.099R PF=1.25 DD=3.55R 2x=-3.40R gaps=0
+  train retest: n=23 win=34.8% net=-7.59R mean=-0.330R PF=0.45 DD=9.69R 2x=-11.66R gaps=0
+  test sweep: n=15 win=40.0% net=-5.31R mean=-0.354R PF=0.39 DD=6.34R 2x=-7.94R gaps=0
+  test retest: n=1 win=0.0% net=-0.14R mean=-0.138R PF=0.00 DD=0.14R 2x=-0.38R gaps=0
+EURUSD 34079 2025-01-02T00:00:00+00:00 2025-12-16T12:00:00+00:00 2026-05-15T23:45:00+00:00
+  train sweep: n=46 win=30.4% net=-18.87R mean=-0.410R PF=0.48 DD=23.39R 2x=-25.95R gaps=0
+  train retest: n=11 win=54.5% net=+4.10R mean=+0.372R PF=2.15 DD=3.37R 2x=+2.86R gaps=0
+  test sweep: n=14 win=35.7% net=-2.29R mean=-0.164R PF=0.70 DD=3.76R 2x=-4.00R gaps=0
+  test retest: n=4 win=0.0% net=-4.14R mean=-1.035R PF=0.00 DD=4.14R 2x=-4.65R gaps=0
