@@ -35,6 +35,21 @@ RSS = {
         "news.google.com",
     ),
 }
+# Separate searches prevent an outage or a busy crypto news day from
+# suppressing the entire currency, gold or German index section.
+MARKET_SEARCH = {
+    "Золото": ('"XAU/USD" gold', r"gold|xau"),
+    "Индекс DAX": ('"DAX" Aktien', r"\bdax\b"),
+    "EUR/USD": ('"EUR/USD" forex', r"eur/?usd|euro"),
+    "Биткоин": ('"bitcoin" price', r"bitcoin|btc"),
+}
+for label, (query, _) in MARKET_SEARCH.items():
+    region = "de&gl=DE&ceid=DE:de" if label == "Индекс DAX" else "en-US&gl=US&ceid=US:en"
+    RSS[label] = (
+        "https://news.google.com/rss/search?q=" + quote(query + " when:1d") + "&hl=" + region,
+        "news.google.com",
+    )
+
 TOPIC = re.compile(
     r"\b(gold|XAU|XAUUSD|DAX|Germany|German|euro|EUR|USD|bitcoin|BTC|ECB|Fed|FOMC|CPI|payrolls?|inflation|dollar|interest rates?|евро|золот\w*|DAX|биткоин\w*|ФРС|ЕЦБ)\b",
     re.I,
@@ -214,9 +229,17 @@ def headlines(name, now):
             t = int(parsedate_to_datetime(item.findtext("pubDate")).timestamp())
         except (ValueError, TypeError, AttributeError, OverflowError):
             continue
+        if re.search(
+            r"prediction markets?|prediction & odds|casino|promo code|presale|airdrop|sponsored|ставки на|казино",
+            title,
+            re.I,
+        ):
+            continue
         if name == "Рынки" and not re.search(
             r"цен[аыу] золот|биткоин|индекс DAX|EUR/USD|евро к доллару", title, re.I
         ):
+            continue
+        if name in MARKET_SEARCH and not re.search(MARKET_SEARCH[name][1], title, re.IGNORECASE):
             continue
         if name not in ("ФРС", "ЕЦБ") and not TOPIC.search(title):
             continue
@@ -239,4 +262,10 @@ def collect(now, with_news=True):
             except Exception as exc:
                 failed.append(name)
                 print(f"Feed {name}: {type(exc).__name__}", flush=True)
+    if with_news:
+        print(
+            f"RSS: reachable={sum(n in ok for n in RSS)}/{len(RSS)} "
+            f"with_recent_items={sum(bool(ok.get(n)) for n in RSS)}",
+            flush=True,
+        )
     return ok, failed
